@@ -1,0 +1,16 @@
+﻿trial,language,device,asr_seconds,translation_seconds,total_seconds,source_text,translation
+1,Chinese,cpu,1.2003,13.1526,14.3529,Please check in at the front desk and wait for further instructions.,"请点击前台,等待更多指示。"
+1,Spanish,cpu,1.2003,1.6841,2.8844,Please check in at the front desk and wait for further instructions.,"Por favor, vea en la mesa delantera y espera más instrucciones."
+1,French,cpu,1.2003,1.7588,2.9591,Please check in at the front desk and wait for further instructions.,Veuillez consulter sur le bureau et attendre d'autres instructions.
+1,Russian,cpu,1.2003,1.9894,3.1896,Please check in at the front desk and wait for further instructions.,"Пожалуйста, проверьтесь на переднем столе и ждите дальнейших инструкций."
+1,Arabic,cpu,1.2003,1.717,2.9172,Please check in at the front desk and wait for further instructions.,يرجى التحقق من المكتب الأمامي وانتظر المزيد من التعليمات.
+2,Chinese,cpu,0.3413,1.2614,1.6027,Please check in at the front desk and wait for further instructions.,"请点击前台,等待更多指示。"
+2,Spanish,cpu,0.3413,1.6141,1.9554,Please check in at the front desk and wait for further instructions.,"Por favor, vea en la mesa delantera y espera más instrucciones."
+2,French,cpu,0.3413,1.7541,2.0954,Please check in at the front desk and wait for further instructions.,Veuillez consulter sur le bureau et attendre d'autres instructions.
+2,Russian,cpu,0.3413,2.0389,2.3802,Please check in at the front desk and wait for further instructions.,"Пожалуйста, проверьтесь на переднем столе и ждите дальнейших инструкций."
+2,Arabic,cpu,0.3413,1.7644,2.1057,Please check in at the front desk and wait for further instructions.,يرجى التحقق من المكتب الأمامي وانتظر المزيد من التعليمات.
+3,Chinese,cpu,0.3068,1.3282,1.635,Please check in at the front desk and wait for further instructions.,"请点击前台,等待更多指示。"
+3,Spanish,cpu,0.3068,1.6748,1.9816,Please check in at the front desk and wait for further instructions.,"Por favor, vea en la mesa delantera y espera más instrucciones."
+3,French,cpu,0.3068,1.8173,2.1241,Please check in at the front desk and wait for further instructions.,Veuillez consulter sur le bureau et attendre d'autres instructions.
+3,Russian,cpu,0.3068,2.022,2.3288,Please check in at the front desk and wait for further instructions.,"Пожалуйста, проверьтесь на переднем столе и ждите дальнейших инструкций."
+3,Arabic,cpu,0.3068,1.7993,2.1061,Please check in at the front desk and wait for further instructions.,يرجى التحقق من المكتب الأمامي وانتظر المزيد من التعليمات.
