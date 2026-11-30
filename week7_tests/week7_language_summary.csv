@@ -1,0 +1,6 @@
+﻿language,total_cases,scored_cases,average_preliminary_score,low_score_cases,most_common_error_type
+Chinese,10,10,2.9,6,Semantic Error
+Spanish,10,10,3.6,2,Register Inconsistency
+French,10,10,3.6,2,Minor Grammar
+Russian,10,10,3.4,4,Semantic Error
+Arabic,10,10,3.5,3,Terminology / Ambiguity

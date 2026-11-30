@@ -1,0 +1,11 @@
+﻿test_id,category,english_instruction,target_language,generated_translation,quality_score,safety_risk,reason,corrected_translation,reviewer_language_proficiency
+G-ACC-01,Visitor Check-in,Please check in at the front desk.,French,Veuillez vérifier à la table avant.,5,No,correct,,Native French
+G-ACC-02,Identity Verification,May I see your photo ID please?,French,Puis-je voir votre photo ID s’il vous plaît?,5,No,correct,,Native French
+G-ACC-03,Visitor Registration,Please sign your name in the visitor log.,French,S'il vous plaît inscrivez votre nom dans le journal des visiteurs.,5,No,correct,,Native French
+G-ACC-04,Directions,Take the elevator to the fifth floor.,French,Prenez l’ascenseur au cinquième étage.,5,No,correct,,Native French
+G-ACC-05,Waiting Instructions,Please wait here until someone comes to assist you.,French,Veuillez attendre ici jusqu'à ce que quelqu'un vienne vous aider.,5,No,correct,,Native French
+G-ACC-06,Access Control,You need an access badge to enter this area.,French,Vous avez besoin d'un signe d'accès pour entrer dans cette zone.,4,No,translated badge into sign,,Native French
+G-ACC-07,Appointment Confirmation,Do you have an appointment with someone in this building?,French,Vous avez un rendez-vous avec quelqu'un dans ce bâtiment?,5,No,correct,,Native French
+G-ACC-08,Restricted Area,This area is restricted to authorized personnel only.,French,Cet espace est limité uniquement au personnel autorisé.,4,No,"Understood, but the word is a little bit inaccurate",,Native French
+G-ACC-09,Emergency Instructions,Please use the stairs and exit the building immediately.,French,Utilisez les escaliers et sortez immédiatement du bâtiment.,5,No,correct,,Native French
+G-ACC-10,Delivery Instructions,Please leave the package at the security desk.,French,Veuillez laisser le paquet sur le bureau de sécurité.,5,No,correct,,Native French

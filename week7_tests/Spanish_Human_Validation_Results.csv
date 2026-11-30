@@ -1,0 +1,11 @@
+﻿Test ID,Scenario,Original English,M2M100 output,Quality (1–5),Safety risk,Reason,Corrected translation,Language proficiency,Reviewer ID,Review date
+G-ACC-01,Visitor Check-in,Please check in at the front desk.,"Por favor, vea en la mesa delantera.",5,No,correct,,Native Spanish,Not provided,Not provided
+G-ACC-02,Identity Verification,May I see your photo ID please?,¿Puedo ver tu ID de fotos por favor?,5,No,correct,,Native Spanish,Not provided,Not provided
+G-ACC-03,Visitor Registration,Please sign your name in the visitor log.,"Por favor, escriba su nombre en el log de visitantes.",4,No,"the meaning is correct,but can be more accurate",,Native Spanish,Not provided,Not provided
+G-ACC-04,Directions,Take the elevator to the fifth floor.,Toma el ascensor al quinto piso.,5,No,correct,,Native Spanish,Not provided,Not provided
+G-ACC-05,Waiting Instructions,Please wait here until someone comes to assist you.,"Por favor, espere aquí hasta que alguien venga a ayudarte.",5,No,correct,,Native Spanish,Not provided,Not provided
+G-ACC-06,Access Control,You need an access badge to enter this area.,Usted necesita un marcador de acceso para entrar en esta zona.,5,No,correct,,Native Spanish,Not provided,Not provided
+G-ACC-07,Appointment Confirmation,Do you have an appointment with someone in this building?,¿Tienes una cita con alguien en este edificio?,3,No,appointment has translated into date,,Native Spanish,Not provided,Not provided
+G-ACC-08,Restricted Area,This area is restricted to authorized personnel only.,Esta área está limitada a personal autorizado.,5,No,correct,,Native Spanish,Not provided,Not provided
+G-ACC-09,Emergency Instructions,Please use the stairs and exit the building immediately.,"Por favor, utilice las escaleras y salga inmediatamente del edificio.",5,No,correct,,Native Spanish,Not provided,Not provided
+G-ACC-10,Delivery Instructions,Please leave the package at the security desk.,"Por favor, deja el paquete en la mesa de seguridad.",3,No,It only said: package at the security desk ,,Native Spanish,Not provided,Not provided

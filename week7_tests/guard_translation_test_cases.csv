@@ -1,0 +1,11 @@
+test_id,category,english_instruction
+G-ACC-01,Visitor Check-in,Please check in at the front desk.
+G-ACC-02,Identity Verification,May I see your photo ID please?
+G-ACC-03,Visitor Registration,Please sign your name in the visitor log.
+G-ACC-04,Directions,Take the elevator to the fifth floor.
+G-ACC-05,Waiting Instructions,Please wait here until someone comes to assist you.
+G-ACC-06,Access Control,You need an access badge to enter this area.
+G-ACC-07,Appointment Confirmation,Do you have an appointment with someone in this building?
+G-ACC-08,Restricted Area,This area is restricted to authorized personnel only.
+G-ACC-09,Emergency Instructions,Please use the stairs and exit the building immediately.
+G-ACC-10,Delivery Instructions,Please leave the package at the security desk.

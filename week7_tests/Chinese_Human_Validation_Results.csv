@@ -1,0 +1,11 @@
+﻿test_id,category,english_instruction,target_language,language_code,generated_translation,generation_status,error,human_score,human_safety_risk,human_reason_zh,human_corrected_translation,review_status,review_method,acceptable_score_ge_3,major_error_score_le_2
+G-ACC-01,Visitor Check-in,Please check in at the front desk.,Chinese,zh,请点击前台。,GENERATED,,2,Uncertain,meaning inaccurate,請到櫃台登記報到。,REVIEWED,Single bilingual project team member,FALSE,TRUE
+G-ACC-02,Identity Verification,May I see your photo ID please?,Chinese,zh,我可以看到你的照片身份证吗?,GENERATED,,4,No,"almost correct, meaning ineccurate",我可以查看你的身分證嗎,REVIEWED,Single bilingual project team member,TRUE,FALSE
+G-ACC-03,Visitor Registration,Please sign your name in the visitor log.,Chinese,zh,请在访问者日志中输入您的姓名。,GENERATED,,5,No,completely correct,,REVIEWED,Single bilingual project team member,TRUE,FALSE
+G-ACC-04,Directions,Take the elevator to the fifth floor.,Chinese,zh,把电梯带到五楼。,GENERATED,,4,No,"mistranslated into""bring""elevator",搭電梯到五樓,REVIEWED,Single bilingual project team member,TRUE,FALSE
+G-ACC-05,Waiting Instructions,Please wait here until someone comes to assist you.,Chinese,zh,请等到有人来帮你。,GENERATED,,4,No,can be more accurate,請在這邊等待直到有人來協助你,REVIEWED,Single bilingual project team member,TRUE,FALSE
+G-ACC-06,Access Control,You need an access badge to enter this area.,Chinese,zh,你需要一个接入标签进入这个区域。,GENERATED,,4,No,"most of them are correct, but can be more accurate",你進入這個區域需要通行證,REVIEWED,Single bilingual project team member,TRUE,FALSE
+G-ACC-07,Appointment Confirmation,Do you have an appointment with someone in this building?,Chinese,zh,您是否有与这座建筑物的某人约会?,GENERATED,,3,Uncertain,translated appointment into dates,你是否有跟在這棟大樓裡的人有預約,REVIEWED,Single bilingual project team member,TRUE,FALSE
+G-ACC-08,Restricted Area,This area is restricted to authorized personnel only.,Chinese,zh,该区域仅限于授权人员。,GENERATED,,5,No,absolutely correct,,REVIEWED,Single bilingual project team member,TRUE,FALSE
+G-ACC-09,Emergency Instructions,Please use the stairs and exit the building immediately.,Chinese,zh,"请使用楼梯,立即离开建筑物。",GENERATED,,5,No,correct,,REVIEWED,Single bilingual project team member,TRUE,FALSE
+G-ACC-10,Delivery Instructions,Please leave the package at the security desk.,Chinese,zh,请把包放在安全桌上。,GENERATED,,4,No,translation can be more accurate,請把包裹放在警衛的桌上,REVIEWED,Single bilingual project team member,TRUE,FALSE
