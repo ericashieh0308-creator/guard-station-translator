@@ -3,6 +3,9 @@
 Extracted from the team's Colab prototype (Faster Whisper small + M2M100 418M).
 This is intentionally separate from guard_pipeline.py (guard -> visitor).
 Models are loaded lazily; weights are downloaded at first use.
+
+
+Contributor: Satwika Kancharana (Visitor-to-Guard module).
 """
 
 from __future__ import annotations
