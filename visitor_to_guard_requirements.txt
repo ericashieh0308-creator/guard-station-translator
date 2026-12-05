@@ -4,3 +4,4 @@ sentencepiece
 torch
 pandas
 jiwer
+gradio
