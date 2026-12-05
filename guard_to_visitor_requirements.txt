@@ -1,0 +1,4 @@
+openai-whisper
+torch>=2.6
+transformers>=4.57,<5
+sentencepiece
