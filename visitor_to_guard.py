@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from threading import Lock
 from pathlib import Path
 
 import torch
@@ -35,6 +36,8 @@ class VisitorToGuard:
             raise RuntimeError("CUDA requested but not available")
 
         self.device = device
+        # M2M100Tokenizer.src_lang is mutable; serialize its use with MT inference.
+        self._translation_lock = Lock()
         self.asr = WhisperModel(
             "small",
             device=device,
@@ -54,20 +57,23 @@ class VisitorToGuard:
         if language == "en":
             return text
 
-        self.tokenizer.src_lang = language
-        inputs = self.tokenizer(
-            text, return_tensors="pt", truncation=True
-        ).to(self.device)
-        with torch.inference_mode():
-            tokens = self.mt_model.generate(
-                **inputs,
-                forced_bos_token_id=self.tokenizer.get_lang_id("en"),
-                max_new_tokens=100,
-                num_beams=4,
-            )
-        return self.tokenizer.batch_decode(
-            tokens, skip_special_tokens=True
-        )[0].strip()
+        # Keep source-language selection, tokenization, inference and decoding
+        # inside one critical section: the tokenizer is shared across requests.
+        with self._translation_lock:
+            self.tokenizer.src_lang = language
+            inputs = self.tokenizer(
+                text, return_tensors="pt", truncation=True
+            ).to(self.device)
+            with torch.inference_mode():
+                tokens = self.mt_model.generate(
+                    **inputs,
+                    forced_bos_token_id=self.tokenizer.get_lang_id("en"),
+                    max_new_tokens=100,
+                    num_beams=4,
+                )
+            return self.tokenizer.batch_decode(
+                tokens, skip_special_tokens=True
+            )[0].strip()
 
     def process(self, audio_path: str) -> dict:
         path = Path(audio_path)
