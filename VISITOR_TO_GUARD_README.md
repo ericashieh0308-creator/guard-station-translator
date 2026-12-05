@@ -1,4 +1,7 @@
-# Visitor-to-Guard component
+# Visitor-to-Guard component — Satwika Kancharana
+
+**Contributor / module owner:** Satwika Kancharana (Visitor-to-Guard).  
+**Naming convention:** Python modules use `visitor_to_guard_...` / `visitor_batch_evaluate.py`, mirroring the team's `guard_to_visitor_...` Python modules. The work is separate from the Guard-to-Visitor component.
 
 This branch provides the visitor-side half of the NYU Guard Station Translator, designed to be integrated with the teammate's Guard-to-Visitor backend.
 
