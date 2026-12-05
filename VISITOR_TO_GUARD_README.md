@@ -1,41 +1,52 @@
-# Visitor-to-Guard (prototype)
+# Visitor-to-Guard component
 
-This folder-level module complements the existing `guard_pipeline.py` **guard-to-visitor** workflow without modifying it.
+This branch provides the visitor-side half of the NYU Guard Station Translator, designed to be integrated with the teammate's Guard-to-Visitor backend.
 
-## What it does
+## Capabilities
 
-An audio file from a visitor is processed by Faster Whisper `small` for speech recognition and automatic language identification, then by Meta M2M100 `facebook/m2m100_418M` to produce English text for a guard. For detected English, translation is skipped.
-
-Supported languages: `ar`, `zh`, `en`, `fr`, `ru`, `es`.
+- Record/upload visitor speech in Arabic (`ar`), Mandarin (`zh`), English (`en`), French (`fr`), Russian (`ru`), or Spanish (`es`).
+- Auto-detect spoken language using Faster Whisper `small`, transcribe, translate to guard-facing English using M2M100 `facebook/m2m100_418M`.
+- Pass English speech through without machine translation.
+- Handle **typed** visitor messages using a manually selected source language.
+- Report transcription, translation, detected language, and elapsed time.
+- Store pilot evidence through a resumable evaluator. No visitor recordings or private evaluation CSVs are committed.
 
 ## Files
 
-- `visitor_to_guard.py`: reusable Python module with command-line interface
-- `visitor_batch_evaluate.py`: resumable CSV-based batch evaluator
-- `Visitor_to_Guard_Pilot_Report.md`: evaluation design, initial results, limitations
-- `visitor_to_guard_requirements.txt`: Python dependencies
+| File | Purpose |
+| --- | --- |
+| `visitor_to_guard.py` | Reusable speech recognition and translation backend |
+| `visitor_to_guard_gradio.py` | Standalone Gradio visitor component (audio + text) |
+| `visitor_batch_evaluate.py` | Local resumable evaluation-CSV runner |
+| `visitor_to_guard_demo.ipynb` | Google Colab notebook |
+| `Visitor_to_Guard_Pilot_Report.md` | Testing evidence and limitations |
+| `visitor_to_guard_requirements.txt` | Dependencies |
 
 ## Install
-
-Tested prototype: Google Colab on a Tesla T4 GPU. Standalone CPU fallback is provided but can be slower. PyTorch/CUDA compatibility depends on your machine.
 
 ```bash
 python -m pip install -r visitor_to_guard_requirements.txt
 ```
 
-For some GPU environments, CTranslate2/faster-whisper also needs appropriate NVIDIA CUDA and cuDNN libraries. In Colab, the original prototype installed `nvidia-cublas-cu12` and `nvidia-cudnn-cu12` and loaded these libraries prior to initializing Whisper.
+GPU environments may require matching NVIDIA CUDA/cuDNN and CTranslate2 libraries. The Colab prototype used a Tesla T4; CPU operation is supported, usually more slowly.
 
-## Transcribe and translate a recording
+## Run with an existing audio file
 
 ```bash
 python visitor_to_guard.py path/to/es_01.m4a --device auto
 ```
 
-Returns a JSON object with language, language probability, transcription, English translation and processing times.
+## Launch the standalone Gradio component
 
-## Run batch evaluation
+```bash
+python visitor_to_guard_gradio.py
+```
 
-The local evaluation CSV must already exist and have a unique `test_id` column and the result columns documented in the report.
+Select **Speak / Upload** to auto-detect visitor language from a recording, or **Type** to manually choose the source language and translate a typed visitor message. The initial model download/loading may take time.
+
+The Colab UI's backend callback has been validated on Spanish audio, but **the newly committed standalone Gradio module has not yet undergone a full browser acceptance test**. Do not interpret the demo as two isolated security-controlled displays or as the completed end-to-end application.
+
+## Evaluate locally
 
 ```bash
 python visitor_batch_evaluate.py \
@@ -44,12 +55,18 @@ python visitor_batch_evaluate.py \
   --device auto
 ```
 
-Use audio filenames such as `es/es_01.m4a` under the audio root. This script skips rows already containing an ASR transcription. Save audio, reference transcripts, and any sensitive data outside GitHub. The evaluator **does not assign correctness scores automatically**; WER and semantic correctness need independently checked references.
+Use filenames such as `es/es_01.m4a`. The evaluator skips completed IDs and never automatically assigns language/translation accuracy scores.
 
-## Current validation
+## Testing status
 
-The first pilot processed 3 Spanish recordings: 3/3 language IDs matched Spanish, 0% transcription WER **against prepared scripts**, and mean processing time 2.10s. These are preliminary results and do not indicate performance across all six languages. See `Visitor_to_Guard_Pilot_Report.md`.
+As of December 4, 2026, **8 visitor recordings** were processed across the six supported languages, out of **90 planned cases**. Language identification matched the intended language in those eight smoke tests. These results are preliminary, with no independent fluent-speaker or complete conversation validation. See `Visitor_to_Guard_Pilot_Report.md` for observed outputs and limitations.
 
-## Integration note
+## Integration priorities
 
-The current module only returns English output; there is no guard-facing production interface or formal guard approval workflow. Treat translations as unverified, especially for safety or access-related messages. The existing guard-to-visitor interface remains unchanged.
+1. Combine this module with the teammate's Guard-to-Visitor backend into one session-based Gradio app.
+2. Remember selected/detected visitor language; accept text or voice from both people.
+3. Allow each party to correct their own source-language message, then translate automatically; **no mandatory foreign-translation approval**.
+4. Maintain a continuous conversation history and ask **“Did you get your answer?”** at session end.
+5. Validate full exchanges across six languages, clearly distinguish synthetic/human recordings, and report unrun test cases.
+
+Never commit sensitive recordings, credentials, or private evaluation data.
