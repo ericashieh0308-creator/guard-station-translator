@@ -3,6 +3,9 @@
 Reuse VisitorToGuard.process() for visitor audio. For typed visitor text,
 provide the source language explicitly; speech auto-detects it.
 This is a component demo, NOT the final two-screen bidirectional system.
+
+
+Contributor: Satwika Kancharana (Visitor-to-Guard module).
 """
 
 from __future__ import annotations
