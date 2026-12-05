@@ -1,4 +1,6 @@
-# Visitor-to-Guard Module — Prototype and Pilot Evidence
+# Visitor-to-Guard Module — Satwika Kancharana — Prototype and Pilot Evidence
+
+**Contributor:** Satwika Kancharana (Visitor-to-Guard).
 
 **Project:** Multilingual Guard Station Communication Assistant (NYU SPS Capstone)  
 **Component:** Visitor → Guard; integration with Guard → Visitor still pending  
