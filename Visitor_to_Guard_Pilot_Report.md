@@ -1,63 +1,73 @@
-# Visitor-to-Guard Module — Initial Evidence and Pilot Results
+# Visitor-to-Guard Module — Prototype and Pilot Evidence
 
-**Project:** Multilingual Guard-Station Communication Assistant (NYU SPS Capstone)  
-**Component:** Visitor-to-Guard (separate from the guard-to-visitor workflow)  
-**Status:** Colab prototype working; multilingual evaluation ongoing  
-**Evaluation recorded:** November 2026
+**Project:** Multilingual Guard Station Communication Assistant (NYU SPS Capstone)  
+**Component:** Visitor → Guard; integration with Guard → Visitor still pending  
+**Last updated:** December 4, 2026  
+**Environment:** Google Colab, Tesla T4; Faster Whisper small; M2M100 418M
 
-## Objective
+## What works in the Colab prototype
 
-Accept a visitor's recorded speech, automatically identify its language, transcribe it, and translate it to English for the guard to read. Supported language codes in this prototype: Arabic (`ar`), Mandarin Chinese (`zh`), English (`en`), French (`fr`), Russian (`ru`), Spanish (`es`).
+1. Visitor-recording transcription and automatic language identification using Faster Whisper small.
+2. Translation into guard-facing English using M2M100, with English passthrough.
+3. Processing-time measurement and CSV persistence.
+4. A Gradio Visitor-to-Guard component with audio input and English output was launched in Colab. Its processing callback was successfully exercised with a saved Spanish audio file. **Browser microphone/upload controls were not yet functionally verified.**
+5. Text-based Visitor-to-Guard input is supplied as a separate repository Gradio module (`visitor_to_guard_gradio.py`) for team integration; **this standalone file has not yet been executed end to end in the repository environment.**
 
-## Technical approach
+The reusable Python module, batch evaluator and notebook are on this PR branch. This branch does not modify the teammate's Guard-to-Visitor implementation. The unified, continuous two-direction conversation remains a team integration task.
 
-1. **ASR and language detection:** Faster Whisper `small` with automatic language identification and `beam_size=5`.
-2. **Machine translation:** `facebook/m2m100_418M` with target language forced to English. English input is passed through without machine translation.
-3. **Output:** detected language, model confidence estimate, source transcription, English translation, ASR duration, translation duration and combined processing duration.
-4. **Environment:** Google Colab with GPU (Tesla T4 in the recorded pilot). Initial prototype used CUDA float16 ASR and GPU translation. The standalone module supports CPU fallback.
-5. **Batch workflow:** matches `<language>_<scenario>.m4a` (or `.wav` / `.mp3`) to evaluation rows and saves new results to CSV, skipping completed IDs.
+## Planned versus completed testing
 
-The visitor pipeline does **not** currently connect to the teammate's guard-to-visitor user interface or implement a formal human-approval gate. The English text must be reviewed before operational decisions, especially for emergencies, access control, and accessibility.
+- **Planned:** 90 cases = 15 scenarios × 6 languages.
+- **Recorded/processed in the current pilot:** 8 audio cases, across all six languages.
+- **Not yet run:** 82 planned cases.
+- **Full bidirectional conversation tests:** Not yet completed.
+- These eight recordings are an **initial component smoke test**, not an estimate of overall accuracy. Sources (synthetic versus human) must be verified and tagged individually before making human-speech accuracy claims.
+- Script-based reference text has not been independently confirmed against every audio clip. No validated six-language WER, CER, intent-accuracy, noise-robustness, or end-to-end success rate is claimed.
 
-## Evaluation design
+### Observed pilot outputs
 
-- **90 planned scenarios** = 15 visitor-intent scenarios × 6 languages.
-- Scenarios include event directions, check-in, appointments, building access, facilities, lost property, accessibility, deliveries, emergencies and clarification.
-- English reference prompts and 75 proposed translations into the other five languages have been prepared. Non-English scripts are **AI-reviewed only** and require independent fluent-speaker verification.
-- Source recordings and the evolving CSV data are kept outside the repository pending privacy/data review. The initial pilot used three Spanish recordings.
+| Case | Detected | Visitor/source transcription (observed) | Guard-facing English (observed) |
+| --- | --- | --- | --- |
+| es_01 | es | ¿Dónde se lleva a cabo el evento? | Where does the event take place? |
+| es_03 | es | Estoy aquí para visitar a un estudiante. ¿Dónde debo registrarme? | I am here to visit a student. where should I register? |
+| es_08 | es | ¿Hay un baño en este piso? | Is there a bathroom on this floor? |
+| en_01 | en | Where's the event taking place? | Where's the event taking place? |
+| fr_01 | fr | où se déroule l'événement | Where the event takes place |
+| ru_01 | ru | Где проходит мероприятие? | Where is the event? |
+| zh_01 | zh | 请问活动在哪里举行? | Where does the event take place? |
+| ar_01 | ar | أين يقام الحدث؟ | Where is the event? |
 
-## Initial Spanish pilot (3 recordings)
+**Observed language detection:** 8/8 matched the intended recording language in this limited set. Translation wording is sometimes incomplete or paraphrased (notably the French sentence fragment). These observations are not independently validated translation-quality scores.
 
-| Test ID | Detected language | ASR result vs prepared script | English translation | End-to-end time |
-|---|---|---|---|---:|
-| es_01 | es | Exact script match | Where does the event take place? | 2.99 s |
-| es_03 | es | Exact script match | I am here to visit a student. where should I register? | 1.77 s |
-| es_08 | es | Exact script match | Is there a bathroom on this floor? | 1.53 s |
+An additional direct invocation of the Colab Gradio callback with `es_01.m4a` returned the correct Spanish transcription and English meaning in **1.11 seconds**, excluding model load. This is a single warmed-up observation, not a benchmark or browser UI acceptance test.
 
-### Preliminary metrics
+## Implementation and integration contract
 
-- Detected language correctly for **3/3** Spanish pilot recordings.
-- **0.0% script-based WER** across the three clips. The reference transcripts were copied from prepared scripts; audio-to-reference confirmation is still needed before treating this as independently validated WER.
-- **2.10 seconds** average measured processing time for the three clips (2.99, 1.77, 1.53 seconds), excluding setup/model load.
-- English translations were assessed as preserving the intended request in **3/3** pilot cases in an initial qualitative review; this is **not** an independent fluent-speaker evaluation.
+- `visitor_to_guard.py`: `VisitorToGuard(device="auto").process(audio_path)` returns `detected_language`, `language_probability`, `transcription`, `english_translation`, and component/total times.
+- `VisitorToGuard.translate_to_english(text, language)` handles typed text with an explicit language code.
+- `visitor_to_guard_gradio.py`: standalone audio and typed-input UI; do not treat as the integrated two-screen product.
+- `visitor_batch_evaluate.py`: fills pending evaluation rows using recordings kept privately outside GitHub.
 
-These preliminary results do not demonstrate six-language accuracy, performance with noise, reproducible latency across machines, or production readiness.
+## Agreed final product scope and professor feedback
 
-## Evidence and known risks
+- Finish **one integrated Visitor → Guard → Visitor exchange** before completing the 90-case matrix.
+- Visitor can choose a language manually or use automatic detection; remember it for the session.
+- Both visitor and guard may speak or type and revise **their own source-language text**.
+- Automatically translate guard responses into the visitor language without a mandatory foreign-translation approval step.
+- Support multi-turn conversation history and a closing **“Did you get your answer?” Yes/No** question.
+- A single normal, complete exchange is the minimum live demo if time is limited. Show the user journey.
+- Distinguish synthetic and human recordings in subsequent evidence. Field feedback from guards is optional and requires access/consent arrangements.
+- Do not confuse a component Gradio demo with a tested end-to-end system.
 
-- Pilot outputs are preserved in the project's Google Drive `visitor_guard_evaluation.csv`; the 90-row template and script review sheet are also in Drive.
-- Model quality may vary by language, dialect, accent, background noise and speaking style.
-- Whisper can hallucinate on silence or noisy input. Automatic language identification and translation require validation.
-- M2M100 can change context-specific meanings (e.g., check-in, restroom, access directions), as observed during preparation of multilingual draft scripts.
-- The current code cancels on empty transcription or unsupported detected language; it does not implement robust acoustic silence detection, a confidence threshold, or escalation policy.
-- No personal visitor recordings or credentials should be committed to the repository.
+## Risks and limitations
 
-## Next steps
+Translation may distort context-specific directives (check-in, directions, access), and Whisper may transcribe silence/noise inaccurately. The future integrated demo needs input revision, error handling, session isolation, and clearly labeled machine-generated translations. Recordings, potentially sensitive transcript data, and local evaluation CSVs remain outside public source control.
 
-1. Verify reference scripts with fluent speakers and confirm pilot recording transcripts.
-2. Record a small cross-language pilot (one each in Arabic, Mandarin, English, French and Russian) before scaling to 90 tests.
-3. Calculate WER for word-segmented languages, CER for Mandarin, language-detection accuracy, intent correctness and latency distributions.
-4. Include noisy, silence and ambiguous-input cases, and design a guard review/escalation workflow.
-5. Integrate the visitor-to-guard output safely into the team interface only after review.
+## Next steps (in priority order)
 
-**Scope note:** This report documents visitor-to-guard work only; see `Week6_Evidence_Test_Report.md` for the teammate's separate guard-to-visitor tests.
+1. Merge/reconcile this PR with the teammate's Guard-to-Visitor components and implement one session-based Gradio conversation flow.
+2. Demonstrate a complete visitor question, English guard response, automatic visitor-language translation, and end-of-conversation feedback.
+3. Execute feasible integrated cases across the six languages; log successes, failures, latency, and synthetic/human origin. Explicitly document the unrun cases.
+4. Prepare the journey map and demo script; perform optional guard-station field testing only if permission and time permit.
+
+**Evidence source:** Local Colab runs and private `visitor_guard_evaluation.csv`; repository contains code and high-level nonsensitive observations only.
