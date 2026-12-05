@@ -73,3 +73,17 @@ As of December 4, 2026, **8 visitor recordings** were processed across the six s
 5. Validate full exchanges across six languages, clearly distinguish synthetic/human recordings, and report unrun test cases.
 
 Never commit sensitive recordings, credentials, or private evaluation data.
+
+## Reviewer-requested safety fixes (PR #1)
+
+- **Concurrent requests:** `VisitorToGuard.translate_to_english()` now protects shared M2M100 tokenizer source-language selection, tokenization, generation, and decoding using an instance-level `threading.Lock`. Gradio also serializes first-time model creation.
+- **User-facing errors:** Both Gradio callbacks now return a generic, actionable message rather than exposing Python exception details or file paths. Exceptions are logged server-side for troubleshooting.
+- **Regression tests:** `tests/test_visitor_to_guard_safety.py` includes mixed-language simultaneous-request tests and audio/typed-callback error redaction checks. Uses fake models; no weights or microphone needed.
+
+Run the targeted tests from the repository root:
+
+```bash
+python -m unittest discover -s tests -p 'test_visitor_to_guard_safety.py' -v
+```
+
+These tests are committed for local/CI execution; do not treat mocked tests as evidence of multilingual model accuracy or complete workflow validation.
