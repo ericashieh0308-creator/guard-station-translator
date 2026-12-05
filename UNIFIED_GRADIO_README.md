@@ -11,6 +11,12 @@ Use the repository's Python environment, FFmpeg on PATH, and a PyTorch build
 appropriate for your OS and device. Gradio 6.13.0 is inherited from the guard
 interface requirements. The combined requirements reuse both backend manifests.
 
+The visitor requirements pin **PyAV 18.0.0**. Faster Whisper 1.2.1 calls
+`av.open(..., metadata_errors="ignore")` during audio decoding. PyAV 19 removed
+that argument, so PyAV 19.0.2 can fail before transcription even when the model
+has loaded. PyAV 18.0.0 retains the argument and provides Python 3.12 wheels
+for Windows x86-64 and Linux ARM64 (manylinux, glibc 2.28 or newer).
+
 From the repository root on Windows PowerShell with an existing `.venv`:
 
 ```powershell
@@ -41,6 +47,28 @@ context such as localhost or HTTPS. CPU is the validation baseline. The
 `auto` and `cuda` options require compatible PyTorch and CTranslate2 stacks
 for GPU operation. Model weights must be available from approved download
 sources or verified local caches.
+
+### Repair a Visitor audio decoding failure
+
+If the Visitor Station reports “Could not read this recording” and a local
+traceback reports an unexpected `metadata_errors` argument, stop the app and
+run these commands from the repository root in Windows PowerShell. Use the
+same virtual environment that launches the app:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --only-binary=av -r unified_gradio_requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -c "import av; print(av.__version__)"
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p "test_visitor_audio_decoding.py" -v
+.\.venv\Scripts\python.exe unified_gradio.py --device cpu
+```
+
+The version check should print `18.0.0`. The targeted test decodes and
+resamples a generated WAV using Faster Whisper's real PyAV decoder, without
+loading model weights. If the test passes and microphone transcription still
+fails, try a fresh recording or WAV upload and inspect the local traceback
+before changing dependencies again. On DGX Spark, use the same requirements,
+`pip check`, and targeted test with the approved ARM64 environment active.
 
 ## Use the station
 
@@ -99,7 +127,8 @@ operation.
 python -B -m unittest discover -s tests -v
 ```
 
-The automated tests use model doubles. For manual acceptance, run a complete
+The automated suite uses model doubles for inference and a real decoder for
+the synthetic WAV regression. For manual acceptance, run a complete
 Mandarin Visitor → Guard → Visitor exchange on Windows and DGX Spark CPU.
 Exercise live microphone permission and upload, both typed paths, an edited
 source draft in each direction, both feedback choices, and reset during an
