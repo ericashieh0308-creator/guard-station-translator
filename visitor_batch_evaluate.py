@@ -3,6 +3,9 @@
 The evaluation CSV is stored locally (often on Google Drive) and is not committed.
 Only rows with missing ASR outputs are processed. Scores are NOT assigned here:
 ground-truth transcription and intent review must be independently verified.
+
+
+Contributor: Satwika Kancharana (Visitor-to-Guard module).
 """
 
 import argparse
