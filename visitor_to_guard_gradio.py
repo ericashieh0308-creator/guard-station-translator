@@ -10,8 +10,11 @@ Contributor: Satwika Kancharana (Visitor-to-Guard module).
 
 from __future__ import annotations
 
+import logging
+from threading import Lock
+
 import gradio as gr
-from visitor_to_guard import SUPPORTED_LANGUAGES, VisitorToGuard
+from visitor_to_guard import VisitorToGuard
 
 LANGUAGE_OPTIONS = {
     "Arabic": "ar",
@@ -22,12 +25,19 @@ LANGUAGE_OPTIONS = {
     "Spanish": "es",
 }
 _pipeline = None
+_pipeline_init_lock = Lock()
+logger = logging.getLogger(__name__)
+
+# Never send exception details, machine paths or tracebacks to the browser.
+SAFE_ERROR = "Translation could not be completed. Please try again or type your message."
 
 
 def get_pipeline():
     global _pipeline
     if _pipeline is None:
-        _pipeline = VisitorToGuard(device="auto")
+        with _pipeline_init_lock:
+            if _pipeline is None:
+                _pipeline = VisitorToGuard(device="auto")
     return _pipeline
 
 
@@ -42,8 +52,9 @@ def translate_audio(audio_path):
             result["english_translation"],
             f'{result["total_seconds"]:.2f} s (models already loaded)',
         )
-    except Exception as exc:
-        return "", "", "", f"Processing error: {type(exc).__name__}: {exc}"
+    except Exception:
+        logger.exception("Visitor-to-Guard translation failed")
+        return "", "", "", SAFE_ERROR
 
 
 def translate_typed(text, language_name):
@@ -55,8 +66,9 @@ def translate_typed(text, language_name):
             text.strip(), language_code
         )
         return language_code, text.strip(), translated, "Typed input"
-    except Exception as exc:
-        return "", "", "", f"Processing error: {type(exc).__name__}: {exc}"
+    except Exception:
+        logger.exception("Visitor-to-Guard translation failed")
+        return "", "", "", SAFE_ERROR
 
 
 def build_demo():
