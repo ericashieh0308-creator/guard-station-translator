@@ -13,8 +13,9 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from threading import Lock
 from pathlib import Path
+from threading import Lock
+from typing import Literal, TypedDict
 
 import torch
 from faster_whisper import WhisperModel
@@ -22,6 +23,25 @@ from transformers import M2M100ForConditionalGeneration, M2M100Tokenizer
 
 SUPPORTED_LANGUAGES = {"ar", "zh", "en", "fr", "ru", "es"}
 MODEL_ID = "facebook/m2m100_418M"
+MAX_SOURCE_CHARACTERS = 2_000
+MAX_NEW_TOKENS = 100
+
+
+class VisitorBackendError(ValueError):
+    """A visitor input or processing error safe to show to the user."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class VisitorTranscription(TypedDict):
+    transcription: str
+    source_language: str
+    language_origin: Literal["manual", "detected"]
+    language_probability: float | None
+    asr_seconds: float
 
 
 class VisitorToGuard:
@@ -36,6 +56,7 @@ class VisitorToGuard:
             raise RuntimeError("CUDA requested but not available")
 
         self.device = device
+        self._asr_lock = Lock()
         # M2M100Tokenizer.src_lang is mutable; serialize its use with MT inference.
         self._translation_lock = Lock()
         self.asr = WhisperModel(
@@ -49,51 +70,110 @@ class VisitorToGuard:
         ).to(device)
         self.mt_model.eval()
 
-    def translate_to_english(self, text: str, language: str) -> str:
-        if language not in SUPPORTED_LANGUAGES:
-            raise ValueError(f"Unsupported detected language: {language}")
-        if not text.strip():
-            raise ValueError("No speech recognized; translation cancelled")
+    def translate_to_english(self, text: str, language: str, *, strict: bool = False) -> str:
+        """Translate a submitted draft. Unified callers use strict=True to reject partial output."""
+        if not isinstance(language, str) or language not in SUPPORTED_LANGUAGES:
+            raise VisitorBackendError("unsupported_language", "Select a supported visitor language.")
+        if not isinstance(text, str) or not text.strip():
+            raise VisitorBackendError("empty_source_text", "Enter or transcribe a visitor message.")
         if language == "en":
             return text
+        if strict and len(text) > MAX_SOURCE_CHARACTERS:
+            raise VisitorBackendError("source_too_long", "Split the visitor message into shorter turns.")
 
         # Keep source-language selection, tokenization, inference and decoding
         # inside one critical section: the tokenizer is shared across requests.
         with self._translation_lock:
             self.tokenizer.src_lang = language
-            inputs = self.tokenizer(
-                text, return_tensors="pt", truncation=True
-            ).to(self.device)
+            inputs = self.tokenizer(text, return_tensors="pt", truncation=not strict)
+            if strict and inputs["input_ids"].shape[-1] > self.mt_model.config.max_position_embeddings:
+                raise VisitorBackendError("source_too_long", "Split the visitor message into shorter turns.")
             with torch.inference_mode():
                 tokens = self.mt_model.generate(
-                    **inputs,
+                    **inputs.to(self.device),
                     forced_bos_token_id=self.tokenizer.get_lang_id("en"),
-                    max_new_tokens=100,
+                    max_new_tokens=MAX_NEW_TOKENS,
                     num_beams=4,
                 )
-            return self.tokenizer.batch_decode(
+            # Encoder-decoder generation includes the decoder start token.
+            # Reaching the cap can force EOS even when the translation is incomplete.
+            if strict and tokens.shape[-1] >= MAX_NEW_TOKENS + 1:
+                raise VisitorBackendError(
+                    "translation_too_long",
+                    "The translation reached its length limit. Split the visitor message into shorter turns.",
+                )
+            translation = self.tokenizer.batch_decode(
                 tokens, skip_special_tokens=True
             )[0].strip()
+            if strict and not translation:
+                raise VisitorBackendError("empty_translation", "Translation returned no text. Try again.")
+            return translation
+
+    def transcribe_visitor(
+        self, audio_path: str | Path, *, language: str | None = None
+    ) -> VisitorTranscription:
+        """Return an editable draft. Omit language to use automatic detection."""
+        if language is not None and (
+            not isinstance(language, str) or language not in SUPPORTED_LANGUAGES
+        ):
+            raise VisitorBackendError("unsupported_language", "Select a supported visitor language.")
+        try:
+            path = Path(audio_path)
+            is_file = path.is_file()
+        except (TypeError, ValueError, OSError):
+            is_file = False
+        if not is_file:
+            raise FileNotFoundError("Select an existing visitor audio file.")
+
+        options = {} if language is None else {"language": language}
+        with self._asr_lock:
+            start = time.perf_counter()
+            try:
+                segments, info = self.asr.transcribe(str(path), beam_size=5, **options)
+                transcript = " ".join(
+                    text for segment in segments if (text := segment.text.strip())
+                )
+            except Exception:
+                raise VisitorBackendError(
+                    "transcription_failed", "Could not transcribe the audio. Try another recording or type your message."
+                ) from None
+            asr_seconds = time.perf_counter() - start
+
+        if not transcript:
+            raise VisitorBackendError("empty_transcription", "No speech recognized. Record again or type your message.")
+        if language is None:
+            if info.language not in SUPPORTED_LANGUAGES:
+                raise VisitorBackendError(
+                    "unsupported_language", "Detected an unsupported language. Select a supported language and try again."
+                )
+            return {
+                "transcription": transcript,
+                "source_language": info.language,
+                "language_origin": "detected",
+                "language_probability": info.language_probability,
+                "asr_seconds": asr_seconds,
+            }
+        return {
+            "transcription": transcript,
+            "source_language": language,
+            "language_origin": "manual",
+            "language_probability": None,
+            "asr_seconds": asr_seconds,
+        }
 
     def process(self, audio_path: str) -> dict:
-        path = Path(audio_path)
-        if not path.is_file():
-            raise FileNotFoundError(f"Audio file not found: {path}")
+        """Keep the standalone audio-to-English result contract."""
+        draft = self.transcribe_visitor(audio_path)
+        transcript = draft["transcription"]
+        asr_seconds = draft["asr_seconds"]
 
         start = time.perf_counter()
-        segments, info = self.asr.transcribe(str(path), beam_size=5)
-        transcript = " ".join(
-            segment.text.strip() for segment in segments
-        ).strip()
-        asr_seconds = time.perf_counter() - start
-
-        start = time.perf_counter()
-        english = self.translate_to_english(transcript, info.language)
+        english = self.translate_to_english(transcript, draft["source_language"])
         translation_seconds = time.perf_counter() - start
 
         return {
-            "detected_language": info.language,
-            "language_probability": round(info.language_probability, 3),
+            "detected_language": draft["source_language"],
+            "language_probability": round(draft["language_probability"], 3),
             "transcription": transcript,
             "english_translation": english,
             "asr_seconds": round(asr_seconds, 2),
