@@ -50,6 +50,10 @@ class Conversation:
     def __init__(self):
         self.lock = Lock()
         self.revision = 0
+        self.sequence = 0
+        self.reset_revision = 0
+        self.guard_clear_revision = 0
+        self.visitor_clear_revision = 0
         self.selection = INITIAL_LANGUAGE
         self.detected_language: str | None = None
         self.visitor_draft_language: str | None = None
@@ -65,6 +69,10 @@ class Conversation:
             clone = Conversation()
             memo[id(self)] = clone
             clone.revision = self.revision
+            clone.sequence = self.sequence
+            clone.reset_revision = self.reset_revision
+            clone.guard_clear_revision = self.guard_clear_revision
+            clone.visitor_clear_revision = self.visitor_clear_revision
             clone.selection = self.selection
             clone.detected_language = self.detected_language
             clone.visitor_draft_language = self.visitor_draft_language
@@ -75,7 +83,11 @@ class Conversation:
 
 @dataclass(frozen=True)
 class View:
+    sequence: int
     revision: int
+    reset_revision: int
+    guard_clear_revision: int
+    visitor_clear_revision: int
     selection: str
     language: str | None
     history: tuple[Turn, ...]
@@ -90,7 +102,13 @@ class Update:
 
 
 def _view(session: Conversation) -> View:
-    return View(session.revision, session.selection, session.language, tuple(session.history), session.feedback)
+    # Called under the session lock. Several successful turns can share a revision.
+    session.sequence += 1
+    return View(
+        session.sequence, session.revision, session.reset_revision,
+        session.guard_clear_revision, session.visitor_clear_revision,
+        session.selection, session.language, tuple(session.history), session.feedback,
+    )
 
 
 class ConversationController:
@@ -121,8 +139,11 @@ class ConversationController:
         return self._visitor
 
     @staticmethod
-    def select_language(session: Conversation, selection: str) -> View:
+    def select_language(session: Conversation, selection: str, *, revision: int | None = None) -> View:
         with session.lock:
+            if revision is not None and revision != session.revision:
+                # Reconcile the browser dropdown without applying the old choice.
+                return _view(session)
             if isinstance(selection, str) and (selection == AUTO or selection in LANGUAGES) and selection != session.selection:
                 session.selection = selection
                 session.detected_language = None
@@ -130,17 +151,27 @@ class ConversationController:
             return _view(session)
 
     @staticmethod
-    def clear_draft(session: Conversation, speaker: Speaker) -> View:
+    def clear_draft(session: Conversation, speaker: Speaker, *, revision: int | None = None) -> View | None:
         with session.lock:
+            if revision is not None and revision != session.revision:
+                return None
+            session.revision += 1
             if speaker == "visitor":
                 session.visitor_draft_language = None
-            session.revision += 1
+                session.visitor_clear_revision = session.revision
+            else:
+                session.guard_clear_revision = session.revision
             return _view(session)
 
     @staticmethod
-    def reset(session: Conversation) -> View:
+    def reset(session: Conversation, *, reset_revision: int | None = None) -> View | None:
         with session.lock:
+            if reset_revision is not None and reset_revision != session.reset_revision:
+                return None
             session.revision += 1
+            session.reset_revision = session.revision
+            session.guard_clear_revision = session.revision
+            session.visitor_clear_revision = session.revision
             session.selection = INITIAL_LANGUAGE
             session.detected_language = None
             session.visitor_draft_language = None
@@ -170,10 +201,14 @@ class ConversationController:
             return error.message
         return VISITOR_ERRORS.get(getattr(error, "code", None), fallback)
 
-    def transcribe(self, session: Conversation, revision: int, speaker: Speaker, audio_path) -> Update | None:
+    def transcribe(
+        self, session: Conversation, revision: int, speaker: Speaker, audio_path, *, selection: str | None = None,
+    ) -> Update | None:
         with session.lock:
             if revision != session.revision:
                 return None
+            if selection is not None and selection != session.selection:
+                return Update(_view(session), "The language selection changed. Check the selector, then transcribe again.")
             if session.feedback is True:
                 return Update(_view(session), "Start a new conversation before transcribing.")
             language = session.language
@@ -212,8 +247,13 @@ class ConversationController:
                 _view(session), f'Transcription ready · ASR {result["asr_seconds"]:.3f} s. Edit the draft, then send.', draft
             )
 
-    def send(self, session: Conversation, revision: int, speaker: Speaker, text: str) -> Update | None:
+    def send(
+        self, session: Conversation, revision: int, speaker: Speaker, text: str, *, selection: str | None = None,
+    ) -> Update | None:
         with session.lock:
+            cleared = session.guard_clear_revision if speaker == "guard" else session.visitor_clear_revision
+            if revision >= cleared and selection is not None and selection != session.selection:
+                return Update(_view(session), "The language selection changed. Check the selector, then send your draft again.")
             if revision != session.revision:
                 return None
             if session.feedback is True:

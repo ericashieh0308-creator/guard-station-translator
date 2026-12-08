@@ -17,6 +17,12 @@ that argument, so PyAV 19.0.2 can fail before transcription even when the model
 has loaded. PyAV 18.0.0 retains the argument and provides Python 3.12 wheels
 for Windows x86-64 and Linux ARM64 (manylinux, glibc 2.28 or newer).
 
+Native validation used Faster Whisper **1.2.1**, CTranslate2 **4.9.2**,
+Transformers **4.57.6**, PyAV **18.0.0**, and Gradio **6.13.0**.
+DGX Spark used **PyTorch 2.15.0+cpu** on Linux ARM64. This is an environment
+reference. Install the appropriate PyTorch build for the target platform
+before installing the unified requirements.
+
 From the repository root on Windows PowerShell with an existing `.venv`:
 
 ```powershell
@@ -105,8 +111,12 @@ feedback, canonical turn history, and controller. `unified_gradio.py` binds
 those operations to the two panels. The app reuses both backend classes and
 uses strict visitor translation for Send. Model instances are initialized on
 first use and reused within the app. Inference is serialized, and session
-updates use an independent per-browser lock and revision. The browser also
-checks the revision before displaying a response that may have arrived late.
+updates use an independent per-browser lock and revision. Language selection,
+Clear Draft, and feedback verify the revision captured at submission. Reset
+invalidates pending work. A separate snapshot sequence orders browser
+responses within the same revision, and draft-clearing markers are carried
+forward if a Reset or Clear Draft response arrives out of order. Send shows
+progress while requests wait or run. Intentionally repeated text is allowed.
 
 The app keeps conversation history and feedback in memory only. It does not
 write chat logs. Gradio manages its own temporary audio copies, checking for
@@ -126,6 +136,18 @@ operation.
 ```sh
 python -B -m unittest discover -s tests -v
 ```
+
+For the optional browser regression, use a development environment with
+Node.js, Playwright, and Chromium, then run from the repository root:
+
+```sh
+node tests/unified_ordering_browser.cjs
+```
+
+The browser test starts a loopback app with model doubles. Set `PYTHON_BIN`
+if the app environment is not the active `python`, or `CHROMIUM_PATH` to use
+an installed Chromium. It delays a control request across Reset and runs the
+actual browser snapshot handler with reversed delivery.
 
 The automated suite uses model doubles for inference and a real decoder for
 the synthetic WAV regression. For manual acceptance, run a complete

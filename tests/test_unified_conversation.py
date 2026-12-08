@@ -163,6 +163,43 @@ class UnifiedConversationTests(TestCase):
         self.assertEqual([turn.source for turn in fresh.history], ["First", "Follow-up"])
         self.assertIsNone(fresh.feedback)
 
+    def test_delayed_pre_reset_language_does_not_mutate_selection(self):
+        submitted = self.session.revision
+        reset = self.controller.reset(self.session, reset_revision=0)
+        delayed = self.controller.select_language(self.session, "ar", revision=submitted)
+        self.assertEqual((delayed.selection, delayed.language), (INITIAL_LANGUAGE, INITIAL_LANGUAGE))
+        self.assertEqual(delayed.revision, reset.revision)
+        self.assertEqual(delayed.guard_clear_revision, reset.revision)
+        self.assertEqual(delayed.visitor_clear_revision, reset.revision)
+        self.assertIsNone(self.controller.reset(self.session, reset_revision=0))
+        self.assertIsNone(self.controller.clear_draft(self.session, "guard", revision=submitted))
+        self.assertEqual(len(self.send("guard", "After reset").view.history), 1)
+
+    def test_stale_selection_after_new_language_reconciles_without_mutation(self):
+        change = self.controller.select_language(self.session, "ar", revision=0)
+        older = self.controller.select_language(self.session, "es", revision=0)
+        self.assertEqual(older.selection, "ar")
+        self.assertEqual(older.revision, change.revision)
+        self.assertIn("send your draft again", self.controller.send(
+            self.session, change.revision, "guard", "Draft retained", selection="es",
+        ).status)
+        self.assertIn("send your draft again", self.controller.send(
+            self.session, 0, "guard", "Queued under previous language", selection="zh",
+        ).status)
+        self.controller.reset(self.session)
+        self.assertIsNone(self.controller.send(
+            self.session, change.revision, "guard", "Old session", selection="ar",
+        ))
+        self.guard_factory.assert_not_called()
+
+    def test_turn_snapshots_have_distinct_sequences_within_one_revision(self):
+        first = self.send("guard", "Repeated text").view
+        second = self.send("guard", "Repeated text").view
+        self.assertEqual(first.revision, second.revision)
+        self.assertLess(first.sequence, second.sequence)
+        self.assertEqual([turn.source for turn in second.history], ["Repeated text"] * 2)
+        self.assertEqual(len(first.history), 1)
+
     def test_safe_failures_keep_drafts_and_history(self):
         self.assertIn("Enter or transcribe", self.send("guard", "  ").status)
         self.guard.transcribe_english.side_effect = RuntimeError("/private/record.wav")

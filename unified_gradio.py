@@ -18,11 +18,22 @@ from unified_conversation import (
 
 TITLE = "NYU Guard Station Translator — Multilingual Communication Assistant"
 # A response can finish on the server before a reset but reach the browser later.
-# Apply snapshots in revision order before touching visible fields.
+# A sequence orders snapshots even when their invalidation revision is equal.
+# Clear markers carry Reset/Clear Draft effects in every later snapshot.
 APPLY_SNAPSHOT = """
-(snapshot, currentRevision, outputCount) => {
-    if (!snapshot || snapshot[0] < currentRevision) {
+(snapshot, currentSequence, guardClear, visitorClear, outputCount) => {
+    if (!snapshot || snapshot[0] <= currentSequence) {
         return [...Array.from({ length: outputCount }, () => ({ __type__: "update" })), null];
+    }
+    const panelOffset = snapshot.length - 6;
+    for (const [start, clear, previous] of [
+        [panelOffset, snapshot[3], guardClear],
+        [panelOffset + 3, snapshot[4], visitorClear]
+    ]) {
+        if (clear <= previous) continue;
+        if (snapshot[start]?.__type__ === "update") snapshot[start] = null;
+        if (snapshot[start + 1]?.__type__ === "update") snapshot[start + 1] = "";
+        if (snapshot[start + 2]?.__type__ === "update") snapshot[start + 2] = "";
     }
     return [...snapshot, null];
 }
@@ -63,19 +74,28 @@ def _language_status(view: View) -> str:
     return f"{LANGUAGES[view.language]} · {suffix}"
 
 
-def _view_values(view: View):
+def _view_values(view: View, *, speaker=None, draft=None, status=None):
     if view.language is None or not view.history or view.feedback is not None:
         feedback_buttons = (gr.update(visible=False), gr.update(visible=False))
     else:
         _, yes, no, _, _ = FEEDBACK[view.language]
         feedback_buttons = (gr.update(value=yes, visible=True), gr.update(value=no, visible=True))
     return [
+        view.sequence,
         view.revision,
+        view.reset_revision,
+        view.guard_clear_revision,
+        view.visitor_clear_revision,
+        view.selection,
         _language_status(view),
         render_history(view.history, "guard"),
         render_history(view.history, "visitor"),
         render_feedback(view),
         *feedback_buttons,
+        gr.skip(), draft if speaker == "guard" and draft is not None else gr.skip(),
+        status if speaker == "guard" else gr.skip(),
+        gr.skip(), draft if speaker == "visitor" and draft is not None else gr.skip(),
+        status if speaker == "visitor" else gr.skip(),
     ]
 
 
@@ -117,7 +137,11 @@ def create_app(controller: ConversationController | None = None, *, device: str 
     with gr.Blocks(title=TITLE, analytics_enabled=False, delete_cache=(60, 900)) as app:
         session = gr.State(Conversation())
         # Browser value captures the revision of a request at queue submission.
+        sequence = gr.Number(value=0, precision=0, visible=False)
         revision = gr.Number(value=0, precision=0, visible=False)
+        reset_revision = gr.Number(value=0, precision=0, visible=False)
+        guard_clear = gr.Number(value=0, precision=0, visible=False)
+        visitor_clear = gr.Number(value=0, precision=0, visible=False)
         gr.Markdown(f"# {TITLE}", elem_id="station-banner")
 
         with gr.Row(elem_id="station-context"):
@@ -133,30 +157,30 @@ def create_app(controller: ConversationController | None = None, *, device: str 
             guard_panel = _build_panel("guard")
             visitor_panel = _build_panel("visitor")
         feedback, yes, no = visitor_panel[-1]
-        view_outputs = [revision, language_status, guard_panel[0], visitor_panel[0], feedback, yes, no]
+        view_outputs = [
+            sequence, revision, reset_revision, guard_clear, visitor_clear, language, language_status,
+            guard_panel[0], visitor_panel[0], feedback, yes, no,
+            guard_panel[1], guard_panel[3], guard_panel[6], visitor_panel[1], visitor_panel[3], visitor_panel[6],
+        ]
 
-        def bind(event, callback, inputs, outputs, **options):
+        def bind(event, callback, inputs, **options):
             packet = gr.JSON(visible=False)
             request = event(callback, inputs, packet, **options)
             request.then(
                 fn=None,
-                js=f"(snapshot, rev) => ({APPLY_SNAPSHOT})(snapshot, rev, {len(outputs)})",
-                inputs=[packet, revision],
-                outputs=[*outputs, packet], queue=False,
+                js=f"(snapshot, seq, guard, visitor) => ({APPLY_SNAPSHOT})(snapshot, seq, guard, visitor, {len(view_outputs)})",
+                inputs=[packet, sequence, guard_clear, visitor_clear],
+                outputs=[*view_outputs, packet], queue=False,
             )
 
         def bind_panel(speaker, panel):
-            _, audio, transcribe, draft, send, clear, status, _ = panel
+            _, audio, transcribe, draft, send, clear, _, _ = panel
 
             def infer(value, state, submitted_revision, selection, action):
-                with state.lock:
-                    if selection != state.selection:
-                        return None
-                update = action(state, submitted_revision, speaker, value)
+                update = action(state, submitted_revision, speaker, value, selection=selection)
                 if update is None:
                     return None
-                new_draft = update.draft if update.draft is not None else gr.skip()
-                return [*_view_values(update.view), new_draft, update.status]
+                return _view_values(update.view, speaker=speaker, draft=update.draft, status=update.status)
 
             def transcribe_audio(path, state, submitted_revision, selection):
                 return infer(path, state, submitted_revision, selection, controller.transcribe)
@@ -164,27 +188,30 @@ def create_app(controller: ConversationController | None = None, *, device: str 
             def send_text(text, state, submitted_revision, selection):
                 return infer(text, state, submitted_revision, selection, controller.send)
 
-            def clear_draft(state):
-                return [*_view_values(controller.clear_draft(state, speaker)), None, "", ""]
+            def clear_draft(state, submitted_revision):
+                view = controller.clear_draft(state, speaker, revision=submitted_revision)
+                return _view_values(view) if view is not None else None
 
             bind(
-                transcribe.click, transcribe_audio, [audio, session, revision, language], [*view_outputs, draft, status],
+                transcribe.click, transcribe_audio, [audio, session, revision, language],
                 concurrency_id="unified_inference", api_name=f"transcribe_{speaker}",
             )
             bind(
-                send.click, send_text, [draft, session, revision, language], [*view_outputs, draft, status],
+                send.click, send_text, [draft, session, revision, language],
                 concurrency_id="unified_inference", api_name=f"send_{speaker}",
+                trigger_mode="multiple", show_progress="full", show_progress_on=send,
             )
-            bind(clear.click, clear_draft, session, [*view_outputs, audio, draft, status], queue=False)
+            bind(clear.click, clear_draft, [session, revision], queue=False)
 
         bind_panel("guard", guard_panel)
         bind_panel("visitor", visitor_panel)
 
-        def change_language(selection, state):
-            return _view_values(controller.select_language(state, selection))
+        def change_language(selection, state, submitted_revision):
+            return _view_values(controller.select_language(state, selection, revision=submitted_revision))
 
-        def reset_session(state):
-            return [*_view_values(controller.reset(state)), INITIAL_LANGUAGE, None, "", "", None, "", ""]
+        def reset_session(state, submitted_reset_revision):
+            view = controller.reset(state, reset_revision=submitted_reset_revision)
+            return _view_values(view) if view is not None else None
 
         def answer(state, submitted_revision, answered):
             view = controller.give_feedback(state, submitted_revision, answered)
@@ -196,15 +223,10 @@ def create_app(controller: ConversationController | None = None, *, device: str 
         def answered_no(state, submitted_revision):
             return answer(state, submitted_revision, False)
 
-        bind(language.input, change_language, [language, session], view_outputs, queue=False)
-        bind(
-            reset.click, reset_session, session,
-            [*view_outputs, language, guard_panel[1], guard_panel[3], guard_panel[6],
-             visitor_panel[1], visitor_panel[3], visitor_panel[6]],
-            queue=False,
-        )
-        bind(yes.click, answered_yes, [session, revision], view_outputs, queue=False)
-        bind(no.click, answered_no, [session, revision], view_outputs, queue=False)
+        bind(language.input, change_language, [language, session, revision], queue=False)
+        bind(reset.click, reset_session, [session, reset_revision], queue=False)
+        bind(yes.click, answered_yes, [session, revision], queue=False)
+        bind(no.click, answered_no, [session, revision], queue=False)
     return app
 
 
